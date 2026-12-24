@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Šťastné a veselé Vánoce!</title>
+    <!-- Tematické vánoční fonty z Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Mountains+of+Christmas:wght@700&family=Plus+Jakarta+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS pro responzivní layout a čistý design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Základní nastavení bez scrollování */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, #02040a 0%, #071124 45%, #0d1f3d 75%, #162e52 100%);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Vlastní třídy pro vánoční fonty */
+        .font-christmas-title {
+            font-family: 'Mountains of Christmas', cursive;
+            text-shadow: 0 0 18px rgba(255, 215, 110, 0.55), 0 2px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        .font-christmas-signature {
+            font-family: 'Great Vibes', cursive;
+            text-shadow: 0 0 12px rgba(255, 224, 150, 0.5);
+        }
+
+        /* Plátna přes celou obrazovku */
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #fireworks-canvas {
+            z-index: 2;
+        }
+
+        #snow-canvas {
+            z-index: 15;
+        }
+
+        /* Interaktivní vrstva na obloze pro odpalování ohňostrojů */
+        #sky-click-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            cursor: crosshair;
+        }
+
+        /* Měkká záře za stromečkem */
+        .tree-backdrop-glow {
+            position: absolute;
+            bottom: 8vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(75vw, 480px);
+            height: min(65vh, 520px);
+            background: radial-gradient(circle, rgba(255, 215, 120, 0.14) 0%, rgba(56, 189, 248, 0.06) 45%, transparent 72%);
+            filter: blur(28px);
+            pointer-events: none;
+            z-index: 3;
+            transition: background 0.8s ease;
+        }
+
+        /* Zasněžená zem v popředí */
+        .snow-ground {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 22vh;
+            min-height: 120px;
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        /* Kontejner pro SVG stromeček */
+        .tree-container {
+            position: fixed;
+            bottom: 4.5vh;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            height: 62vh;
+            max-height: 560px;
+            min-height: 300px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6));
+        }
+
+        .tree-container:hover {
+            transform: translateX(-50%) scale(1.02);
+        }
+
+        .tree-container:active {
+            transform: translateX(-50%) scale(0.99);
+        }
+
+        .tree-svg {
+            height: 100%;
+            width: auto;
+            overflow: visible;
+        }
+
+        /* Animace hvězdy na špičce */
+        @keyframes starPulse {
+            0%, 100% {
+                transform: scale(1) rotate(0deg);
+                filter: drop-shadow(0 0 12px #ffd86b) drop-shadow(0 0 28px #ffae00);
+            }
+            50% {
+                transform: scale(1.08) rotate(3deg);
+                filter: drop-shadow(0 0 20px #fff2a6) drop-shadow(0 0 42px #ffb700);
+            }
+        }
+
+        .tree-star {
+            transform-origin: 200px 44px;
+            animation: starPulse 3s ease-in-out infinite;
+        }
+
+        /* Animace blikání světýlek */
+        @keyframes twinkleLight {
+            0%, 100% { opacity: 1; transform: scale(1.1); }
+            50% { opacity: 0.35; transform: scale(0.8); }
+        }
+
+        .light-bulb {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: twinkleLight var(--duration, 1.8s) ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+            transition: fill 0.6s ease, filter 0.6s ease;
+        }
+
+        /* Glassmorphism karta s přáním */
+        .greeting-card {
+            background: rgba(10, 20, 40, 0.52);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 232, 180, 0.22);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .greeting-card.hidden-card {
+            opacity: 0;
+            transform: translateY(-20px) scale(0.96);
+            pointer-events: none;
+        }
+
+        /* Tlačítka ovládacího panelu */
+        .control-btn {
+            background: rgba(15, 28, 52, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            transition: all 0.2s ease;
+        }
+
+        .control-btn:hover {
+            background: rgba(30, 52, 92, 0.85);
+            border-color: rgba(255, 218, 128, 0.55);
+            transform: translateY(-2px);
+        }
+
+        .control-btn:active {
+            transform: translateY(0px) scale(0.96);
+        }
+
+        /* Jemné vznášení textu s nápovědou */
+        @keyframes fadeHint {
+            0%, 100% { opacity: 0.55; }
+            50% { opacity: 0.95; }
+        }
+
+        .hint-pill {
+            animation: fadeHint 3.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Plátno pro hvězdy, ohňostroje a záře na obloze -->
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- Klikací vrstva oblohy pro manuální odpálení ohňostroje -->
+    <div id="sky-click-layer" title="Klikni na oblohu pro ohňostroj!"></div>
+
+    <!-- Jemná záře za stromečkem -->
+    <div id="tree-glow" class="tree-backdrop-glow"></div>
+
+    <!-- Zasněžená zem (SVG) -->
+    <svg class="snow-ground" viewBox="0 0 1440 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="snowBack" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#a5c4e8" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="#4e6f99" stop-opacity="0.9" />
+            </linearGradient>
+            <linearGradient id="snowFront" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#f1f7ff" />
+                <stop offset="55%" stop-color="#cfe0f5" />
+                <stop offset="100%" stop-color="#8fb0d6" />
+            </linearGradient>
+        </defs>
+        <!-- Zadní zasněžený kopec -->
+        <path d="M0,120 Q280,55 620,105 T1440,85 L1440,220 L0,220 Z" fill="url(#snowBack)" />
+        <!-- Přední sněhová pokrývka -->
+        <path d="M0,145 Q360,100 720,130 T1440,115 L1440,220 L0,220 Z" fill="url(#snowFront)" />
+        <!-- Jemný stín pod stromečkem -->
+        <ellipse cx="720" cy="148" rx="170" ry="22" fill="rgba(10, 25, 50, 0.35)" />
+    </svg>
+
+    <!-- Karta s vánočním přáním (umístěná tak, aby nezakrývala stromeček) -->
+    <header class="fixed top-4 left-4 right-4 md:top-8 md:left-8 md:right-auto md:max-w-md z-20 pointer-events-none flex justify-center md:justify-start">
+        <div id="greeting-card" class="greeting-card pointer-events-auto rounded-2xl p-5 md:p-7 text-center md:text-left w-full">
+            <h1 id="card-title" class="font-christmas-title text-3xl sm:text-4xl md:text-5xl text-amber-200 tracking-wide leading-tight mb-3">
+                <!-- Text se načte z CONFIG -->
+            </h1>
+            <p id="card-message" class="text-slate-100/90 text-sm sm:text-base leading-relaxed font-light mb-4">
+                <!-- Text se načte z CONFIG -->
+            </p>
+            <div class="flex items-center justify-center md:justify-end gap-2 pt-2 border-t border-white/10">
+                <span class="text-xs uppercase tracking-widest text-amber-200/70">S láskou</span>
+                <span id="card-signature" class="font-christmas-signature text-3xl sm:text-4xl text-amber-300 leading-none">
+                    <!-- Podpis se načte z CONFIG -->
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Malá nápověda vpravo nahoře (na mobilu skrytá, aby nerušila) -->
+    <div class="hidden md:flex fixed top-6 right-6 z-20 pointer-events-none items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/45 border border-white/10 backdrop-blur-sm text-xs text-slate-200/80 hint-pill">
+        <span>✨ Klikni na oblohu pro ohňostroj &bull; Na stromeček pro změnu světel</span>
+    </div>
+
+    <!-- Interaktivní SVG Vánoční stromeček -->
+    <div id="tree-container" class="tree-container" title="Klikni pro změnu barvy světýlek!">
+        <svg class="tree-svg" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#3b2210" />
+                    <stop offset="50%" stop-color="#5c361a" />
+                    <stop offset="100%" stop-color="#2e1809" />
+                </linearGradient>
+                <linearGradient id="treeTier1" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#1d6b45" />
+                    <stop offset="100%" stop-color="#0b3b24" />
+                </linearGradient>
+                <linearGradient id="treeTier2" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#185c3a" />
+                    <stop offset="100%" stop-color="#08301d" />
+                </linearGradient>
+                <linearGradient id="treeTier3" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#134d30" />
+                    <stop offset="100%" stop-color="#052415" />
+                </linearGradient>
+                <linearGradient id="starGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fff9cc" />
+                    <stop offset="50%" stop-color="#ffd54f" />
+                    <stop offset="100%" stop-color="#ff9800" />
+                </linearGradient>
+            </defs>
+
+            <!-- Kmen stromečku -->
+            <rect x="176" y="405" width="48" height="65" rx="6" fill="url(#trunkGrad)" />
+
+            <!-- Spodní patro větví -->
+            <path d="M200,240 L60,420 Q120,400 155,418 Q200,398 245,418 Q280,400 340,420 Z" fill="url(#treeTier3)" />
+            <!-- Střední-spodní patro -->
+            <path d="M200,175 L82,340 Q135,322 165,338 Q200,318 235,338 Q265,322 318,340 Z" fill="url(#treeTier2)" />
+            <!-- Střední-horní patro -->
+            <path d="M200,115 L108,260 Q150,245 175,258 Q200,242 225,258 Q250,245 292,260 Z" fill="url(#treeTier1)" />
+            <!-- Horní patro -->
+            <path d="M200,52 L135,175 Q165,162 182,172 Q200,160 218,172 Q235,162 265,175 Z" fill="url(#treeTier1)" />
+
+            <!-- Jemný poprašek sněhu na okrajích větví -->
+            <path d="M135,175 Q165,162 182,172 Q200,160 218,172 Q235,162 265,175" fill="none" stroke="rgba(240,248,255,0.65)" stroke-width="4" stroke-linecap="round" />
+            <path d="M108,260 Q150,245 175,258 Q200,242 225,258 Q250,245 292,260" fill="none" stroke="rgba(240,248,255,0.55)" stroke-width="4.5" stroke-linecap="round" />
+            <path d="M82,340 Q135,322 165,338 Q200,318 235,338 Q265,322 318,340" fill="none" stroke="rgba(240,248,255,0.5)" stroke-width="5" stroke-linecap="round" />
+            <path d="M60,420 Q120,400 155,418 Q200,398 245,418 Q280,400 340,420" fill="none" stroke="rgba(240,248,255,0.45)" stroke-width="5.5" stroke-linecap="round" />
+
+            <!-- Zlaté řetězy (girlandy) -->
+            <path d="M168,125 Q200,148 232,125" fill="none" stroke="rgba(255,215,100,0.65)" stroke-width="3.5" stroke-linecap="round" />
+            <path d="M142,202 Q200,235 258,202" fill="none" stroke="rgba(255,215,100,0.65)" stroke-width="4" stroke-linecap="round" />
+            <path d="M112,285 Q200,326 288,285" fill="none" stroke="rgba(255,215,100,0.65)" stroke-width="4.5" stroke-linecap="round" />
+            <path d="M82,370 Q200,415 318,370" fill="none" stroke="rgba(255,215,100,0.65)" stroke-width="5" stroke-linecap="round" />
+
+            <!-- Vánoční koule (ozdoby) -->
+            <g id="ornaments-layer">
+                <circle cx="175" cy="155" r="7" fill="#ef4444" />
+                <circle cx="222" cy="160" r="6" fill="#fbbf24" />
+                <circle cx="155" cy="232" r="8" fill="#38bdf8" />
+                <circle cx="205" cy="225" r="7.5" fill="#ef4444" />
+                <circle cx="246" cy="240" r="7" fill="#fbbf24" />
+                <circle cx="130" cy="312" r="8.5" fill="#fbbf24" />
+                <circle cx="182" cy="308" r="8" fill="#e11d48" />
+                <circle cx="228" cy="318" r="8.5" fill="#38bdf8" />
+                <circle cx="272" cy="305" r="7.5" fill="#ef4444" />
+                <circle cx="102" cy="390" r="9" fill="#ef4444" />
+                <circle cx="152" cy="384" r="8.5" fill="#38bdf8" />
+                <circle cx="204" cy="392" r="9.5" fill="#fbbf24" />
+                <circle cx="256" cy="382" r="8.5" fill="#e11d48" />
+                <circle cx="300" cy="392" r="8" fill="#fbbf24" />
+            </g>
+
+            <!-- Vrstva pro dynamicky generovaná blikající světýlka -->
+            <g id="lights-layer"></g>
+
+            <!-- Zářící hvězda na špičce -->
+            <polygon class="tree-star" fill="url(#starGrad)"
+                points="200,14 209,34 231,36 214,50 219,71 200,60 181,71 186,50 169,36 191,34" />
+        </svg>
+    </div>
+
+    <!-- Plátno pro padající sníh -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Nenápadný ovládací panel dole -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 px-2 py-2 rounded-full bg-slate-950/35 border border-white/10 backdrop-blur-md shadow-2xl">
+        <button id="btn-lights" class="control-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-amber-100 whitespace-nowrap" title="Změnit barvu světýlek">
+            <span>💡</span>
+            <span id="lights-label">Zlatá</span>
+        </button>
+
+        <button id="btn-fireworks" class="control-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-sky-100 whitespace-nowrap" title="Odpálit salvu ohňostrojů">
+            <span>🎆</span>
+            <span class="hidden sm:inline">Ohňostroj</span>
+        </button>
+
+        <button id="btn-snow" class="control-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-100 whitespace-nowrap" title="Změnit intenzitu sněžení">
+            <span>❄️</span>
+            <span id="snow-label">Střední</span>
+        </button>
+
+        <button id="btn-toggle-card" class="control-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-emerald-100 whitespace-nowrap" title="Skrýt nebo zobrazit text přání">
+            <span id="card-icon">💌</span>
+            <span class="hidden sm:inline" id="card-toggle-label">Skrýt text</span>
+        </button>
+    </nav>
+
+    <script>
+        // =========================================================================
+        // 🎄 ZDE SI PŘEPIŠ TEXTY PŘÁNÍ (stačí upravit text v uvozovkách)
+        // =========================================================================
+        const CONFIG = {
+            // Hlavní nadpis na kartičce (i titulek v záložce prohlížeče)
+            title: "Šťastné a veselé Vánoce!",
+
+            // Delší text přání
+            message: "Přeji ti kouzelné svátky plné klidu, radosti, dobrého jídla a krásných chvil s těmi, které máš rád. Ať je nový rok plný zdraví, štěstí a splněných přání!",
+
+            // Tvůj podpis pod přáním
+            signature: "Michal"
+        };
+        // =========================================================================
+
+        // Vložení textů z CONFIG do stránky
+        document.title = CONFIG.title;
+        document.getElementById('card-title').textContent = CONFIG.title;
+        document.getElementById('card-message').textContent = CONFIG.message;
+        document.getElementById('card-signature').textContent = CONFIG.signature;
+
+        // -------------------------------------------------------------------------
+        // 1. SVĚTÝLKA NA STROMEČKU A REŽIMY
+        // -------------------------------------------------------------------------
+        const lightModes = [
+            {
+                name: 'Zlatá',
+                colors: ['#fff3b0', '#ffd166', '#ffbe0b', '#ffe8a3'],
+                glow: 'radial-gradient(circle, rgba(255, 215, 110, 0.22) 0%, rgba(255, 170, 50, 0.08) 45%, transparent 72%)'
+            },
+            {
+                name: 'Barevná',
+                colors: ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#c77dff'],
+                glow: 'radial-gradient(circle, rgba(255, 120, 180, 0.16) 0%, rgba(76, 201, 240, 0.1) 45%, transparent 72%)'
+            },
+            {
+                name: 'Ledová',
+                colors: ['#e0f2fe', '#7dd3fc', '#38bdf8', '#bae6fd', '#ffffff'],
+                glow: 'radial-gradient(circle, rgba(125, 211, 252, 0.22) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%)'
+            }
+        ];
+
+        let currentLightMode = 0;
+
+        // Souřadnice světýlek pěkně rozložených na stromečku
+        const bulbPositions = [
+            [185, 102], [214, 108], [166, 132], [200, 136], [234, 132],
+            [148, 175], [190, 182], [230, 176], [254, 188],
+            [138, 212], [176, 218], [216, 212], [260, 218],
+            [122, 255], [162, 265], [202, 256], [244, 268], [278, 252],
+            [112, 294], [150, 304], [195, 295], [240, 306], [285, 292],
+            [96, 336], [138, 348], [182, 340], [226, 348], [268, 340], [306, 336],
+            [80, 376], [122, 388], [168, 378], [218, 386], [264, 378], [312, 382],
+            [110, 412], [160, 408], [210, 412], [260, 406], [295, 414]
+        ];
+
+        const lightsLayer = document.getElementById('lights-layer');
+        const treeGlow = document.getElementById('tree-glow');
+        const lightsLabel = document.getElementById('lights-label');
+        const bulbElements = [];
+
+        function initLights() {
+            const svgNS = 'http://www.w3.org/2000/svg';
+            bulbPositions.forEach(([cx, cy], index) => {
+                const circle = document.createElementNS(svgNS, 'circle');
+                circle.setAttribute('cx', cx);
+                circle.setAttribute('cy', cy);
+                circle.setAttribute('r', (index % 3 === 0 ? 4.8 : 4));
+                circle.classList.add('light-bulb');
+                circle.style.setProperty('--duration', `${1.3 + (index % 5) * 0.35}s`);
+                circle.style.setProperty('--delay', `${(index * 0.17) % 2}s`);
+                lightsLayer.appendChild(circle);
+                bulbElements.push(circle);
+            });
+            applyLightMode();
+        }
+
+        function applyLightMode() {
+            const mode = lightModes[currentLightMode];
+            lightsLabel.textContent = mode.name;
+            treeGlow.style.background = mode.glow;
+
+            bulbElements.forEach((bulb, index) => {
+                const color = mode.colors[index % mode.colors.length];
+                bulb.setAttribute('fill', color);
+                bulb.style.filter = `drop-shadow(0 0 6px ${color}) drop-shadow(0 0 12px ${color})`;
+            });
+        }
+
+        function cycleLights() {
+            currentLightMode = (currentLightMode + 1) % lightModes.length;
+            applyLightMode();
+        }
+
+        document.getElementById('btn-lights').addEventListener('click', cycleLights);
+        document.getElementById('tree-container').addEventListener('click', (e) => {
+            e.stopPropagation();
+            cycleLights();
+            // Malý oslavný ohňostroj nad špičkou stromečku
+            const rect = e.currentTarget.getBoundingClientRect();
+            spawnFirework(rect.left + rect.width / 2, Math.max(80, rect.top + 20));
+        });
+
+        // -------------------------------------------------------------------------
+        // 2. HVĚZDNÁ OBLOHA A OHŇOSTROJE (Canvas)
+        // -------------------------------------------------------------------------
+        const fwCanvas = document.getElementById('fireworks-canvas');
+        const fwCtx = fwCanvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let stars = [];
+        let rockets = [];
+        let particles = [];
+
+        function resizeCanvases() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            fwCanvas.width = width;
+            fwCanvas.height = height;
+            snowCanvas.width = width;
+            snowCanvas.height = height;
+            createStars();
+        }
+
+        function createStars() {
+            stars = [];
+            const starCount = Math.min(180, Math.floor((width * height) / 7000));
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * (height * 0.78),
+                    r: Math.random() * 1.6 + 0.4,
+                    alpha: Math.random() * 0.8 + 0.2,
+                    speed: Math.random() * 0.02 + 0.005,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        const fireworkPalettes = [
+            ['#ffd166', '#ffe8a3', '#ffb703', '#ffffff'],
+            ['#ff4d6d', '#ff8fa3', '#fff0f3', '#ffd166'],
+            ['#4cc9f0', '#90e0ef', '#caf0f8', '#ffffff'],
+            ['#c77dff', '#e0aaff', '#ffd6ff', '#ffd166'],
+            ['#06d6a0', '#80ed99', '#e9fff9', '#ffd166']
+        ];
+
+        function spawnFirework(targetX, targetY) {
+            const x = targetX !== undefined ? targetX : width * (0.12 + Math.random() * 0.76);
+            const y = targetY !== undefined ? targetY : height * (0.12 + Math.random() * 0.36);
+            const palette = fireworkPalettes[Math.floor(Math.random() * fireworkPalettes.length)];
+
+            // Pokud je kliknuto přímo na oblohu, odpálíme rovnou explozi pro okamžitou odezvu
+            if (targetX !== undefined && targetY !== undefined) {
+                createExplosion(x, y, palette);
+            } else {
+                // Jinak vyletí raketa zpoza obzoru
+                rockets.push({
+                    x: x + (Math.random() - 0.5) * 90,
+                    y: height * 0.88,
+                    targetX: x,
+                    targetY: y,
+                    vx: (x - (x + (Math.random() - 0.5) * 90)) / 38,
+                    vy: -Math.sqrt(Math.max(200, (height * 0.88 - y)) * 0.14) - 2.5,
+                    color: palette[0],
+                    palette: palette
+                });
+            }
+        }
+
+        function createExplosion(x, y, palette) {
+            const count = 48 + Math.floor(Math.random() * 28);
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+                const speed = Math.random() * 4.2 + 1.2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: Math.random() * 0.015 + 0.01,
+                    size: Math.random() * 2.2 + 1.2,
+                    color: palette[Math.floor(Math.random() * palette.length)]
+                });
+            }
+        }
+
+        function launchSalvo() {
+            for (let i = 0; i < 4; i++) {
+                setTimeout(() => {
+                    spawnFirework();
+                }, i * 320);
+            }
+        }
+
+        document.getElementById('sky-click-layer').addEventListener('click', (e) => {
+            spawnFirework(e.clientX, e.clientY);
+        });
+
+        document.getElementById('btn-fireworks').addEventListener('click', launchSalvo);
+
+        // Automatické jemné ohňostroje na pozadí
+        setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                spawnFirework();
+            }
+        }, 3200);
+
+        // -------------------------------------------------------------------------
+        // 3. PADAJÍCÍ SNÍH (Canvas)
+        // -------------------------------------------------------------------------
+        const snowCanvas = document.getElementById('snow-canvas');
+        const snowCtx = snowCanvas.getContext('2d');
+        const snowLabel = document.getElementById('snow-label');
+
+        const snowLevels = [
+            { name: 'Jemné', count: 55, speedMult: 0.7 },
+            { name: 'Střední', count: 130, speedMult: 1.0 },
+            { name: 'Vánice', count: 260, speedMult: 1.65 }
+        ];
+
+        let currentSnowLevel = 1;
+        let snowflakes = [];
+
+        function createSnowflakes() {
+            const targetCount = snowLevels[currentSnowLevel].count;
+            while (snowflakes.length < targetCount) {
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 2.8 + 0.8,
+                    speedY: Math.random() * 1.4 + 0.5,
+                    drift: (Math.random() - 0.5) * 0.7,
+                    wobble: Math.random() * Math.PI * 2,
+                    opacity: Math.random() * 0.65 + 0.25
+                });
+            }
+            if (snowflakes.length > targetCount) {
+                snowflakes.length = targetCount;
+            }
+        }
+
+        document.getElementById('btn-snow').addEventListener('click', () => {
+            currentSnowLevel = (currentSnowLevel + 1) % snowLevels.length;
+            snowLabel.textContent = snowLevels[currentSnowLevel].name;
+            createSnowflakes();
+        });
+
+        // -------------------------------------------------------------------------
+        // 4. SKRYTÍ / ZOBRAZENÍ KARTY S PŘÁNÍM
+        // -------------------------------------------------------------------------
+        const greetingCard = document.getElementById('greeting-card');
+        const cardToggleLabel = document.getElementById('card-toggle-label');
+        const cardIcon = document.getElementById('card-icon');
+        let cardVisible = true;
+
+        document.getElementById('btn-toggle-card').addEventListener('click', () => {
+            cardVisible = !cardVisible;
+            if (cardVisible) {
+                greetingCard.classList.remove('hidden-card');
+                cardToggleLabel.textContent = 'Skrýt text';
+                cardIcon.textContent = '💌';
+            } else {
+                greetingCard.classList.add('hidden-card');
+                cardToggleLabel.textContent = 'Zobrazit text';
+                cardIcon.textContent = '📖';
+            }
+        });
+
+        // -------------------------------------------------------------------------
+        // 5. HLAVNÍ ANIMAČNÍ SMYČKA (60 FPS)
+        // -------------------------------------------------------------------------
+        function animate(time) {
+            // Vymazání plátna ohňostrojů (s průhledností, aby vyniklo gradient pozadí)
+            fwCtx.clearRect(0, 0, width, height);
+
+            // Vykreslení blikajících hvězd
+            for (let i = 0; i < stars.length; i++) {
+                const s = stars[i];
+                const twinkle = 0.55 + Math.sin(time * 0.002 + s.phase) * 0.45;
+                fwCtx.beginPath();
+                fwCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                fwCtx.fillStyle = `rgba(255, 252, 235, ${s.alpha * twinkle})`;
+                fwCtx.fill();
+            }
+
+            // Vykreslení letících raket ohňostroje
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                const r = rockets[i];
+                r.x += r.vx;
+                r.y += r.vy;
+                r.vy += 0.04;
+
+                fwCtx.beginPath();
+                fwCtx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+                fwCtx.fillStyle = r.color;
+                fwCtx.fill();
+
+                if (r.y <= r.targetY || r.vy >= 0) {
+                    createExplosion(r.x, r.y, r.palette);
+                    rockets.splice(i, 1);
+                }
+            }
+
+            // Vykreslení částic výbuchu ohňostroje
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.055; // jemná gravitace
+                p.vx *= 0.985;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                fwCtx.save();
+                fwCtx.globalAlpha = p.alpha;
+                fwCtx.beginPath();
+                fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                fwCtx.fillStyle = p.color;
+                fwCtx.shadowBlur = 10;
+                fwCtx.shadowColor = p.color;
+                fwCtx.fill();
+                fwCtx.restore();
+            }
+
+            // Vykreslení padajícího sněhu
+            snowCtx.clearRect(0, 0, width, height);
+            const speedMult = snowLevels[currentSnowLevel].speedMult;
+
+            for (let i = 0; i < snowflakes.length; i++) {
+                const f = snowflakes[i];
+                f.wobble += 0.015;
+                f.y += f.speedY * speedMult;
+                f.x += (Math.sin(f.wobble) * 0.6 + f.drift) * speedMult;
+
+                if (f.y > height + 10) {
+                    f.y = -10;
+                    f.x = Math.random() * width;
+                }
+                if (f.x > width + 10) f.x = -10;
+                if (f.x < -10) f.x = width + 10;
+
+                snowCtx.beginPath();
+                snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+                snowCtx.fill();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start po načtení okna
+        window.addEventListener('resize', resizeCanvases);
+        window.onload = function () {
+            resizeCanvases();
+            initLights();
+            createSnowflakes();
+            // První uvítací ohňostroj chvilku po otevření
+            setTimeout(() => spawnFirework(), 800);
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
